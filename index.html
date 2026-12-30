@@ -49,7 +49,7 @@ footer{font-size:13.5px;color:var(--mute)}
 <div class="vi">Phản hồi do quy tắc soạn sẵn tạo ra, không phải AI. Câu bạn viết không được gửi đi đâu.</div></footer>
 </main>
 <script>
-const VERSION='v1.0.2';
+const VERSION='v1.0.3';
 /* ───────── 1. 데이터 ───────── */
 // steps: 이 문장에서 올라갈 계단. noun: 꾸밀 명사, obj: 목적어, pres/past: 서술어
 const BASES=[
@@ -87,6 +87,7 @@ const RULES={
   const w=NO_E.find(x=>last===x+'에');
   if(w)return fix('조사',`'${w}'에는 에를 붙이지 않아요. → ${w}`,`Sau "${w}" không dùng 에.`);
   if(NO_E.includes(last)||/^(매주|매달|매년|요즘|이따가)$/.test(last)||/(마다|부터|까지|동안|때)$/.test(last))return ok('시간을 잘 넣었어요.','Bạn đã thêm thời gian đúng.');
+  if(/쯤에?$/.test(last)&&TIME.test(last.replace(/쯤에?$/,'')))return ok('시간을 잘 넣었어요. 쯤은 정확하지 않은 시간에 써요.','Đúng. 쯤 nghĩa là "khoảng".');
   if(/에$/.test(last)){
    if(TIME.test(last.slice(0,-1))||/(때|동안|날|달|해|크리스마스|설날|추석)에$/.test(last))return ok('시간 + 에, 맞아요.','Đúng: thời gian + 에.');
    return ask('시간을 나타내는 말인지 확인할 수 없어요.','Công cụ không chắc đây là từ chỉ thời gian.');}
@@ -174,15 +175,16 @@ function climb(){
  if(S.i>=S.b.steps.length)return recall();
  const k=S.b.steps[S.i],q=STEPS[k];S.tries=0;S.hints=0;S.first=null;S.codes=[];
  app.innerHTML=`<section class="card">${ladder()}</section><section class="card"><p class="dots">${S.i+1} / ${S.b.steps.length} 계단</p>
- <h2><label for="ans">${k==='what'?`어떤 ${S.b.noun}${jong(S.b.noun.slice(-1))>0?'이에요':'예요'}?`:`${q.ko} ${PAST.test(S.parts.when||'')?S.b.past:S.b.pres}?`}</label></h2>${vi(q.vi)}
+ <h2><label for="ans">${k==='what'?`어떤 ${S.b.noun}${jong(S.b.noun.slice(-1))>0?'이에요':'예요'}?`:`${q.ko} ${PAST.test(S.parts.when||'')?S.b.past:S.b.pres}?`}</label></h2>${vi(q.vi)}${k==='why'?`<div>이유가 필요 없는 문장이면 건너뛰어도 돼요.</div>${vi('Nếu câu không cần lý do, bạn có thể bỏ qua.')}`:''}
  <input type="text" id="ans" autocomplete="off" placeholder="넣을 말만 쓰세요"><div id="fb"></div>
- <div class="row"><button class="main" id="go">확인하기</button><button id="hint">힌트 (0/3)</button><span id="more"></span></div></section>`;
+ <div class="row"><button class="main" id="go">확인하기</button><button id="hint">힌트 (0/3)</button>${k==='why'?'<button id="skip">건너뛰기</button>':''}<span id="more"></span></div></section>`;
  const go=()=>{const t=clean($('ans').value),f=check(k,t,S.b);S.tries++;if(S.first===null)S.first=t;if(f.code)S.codes.push(f.code);
   $('more').innerHTML='';
   if(f.s==='ok'){accept(k,t,'ok',f);return}
   $('fb').innerHTML=fbox(f);
   if(f.s==='ask'){$('more').innerHTML='<button id="keep">이대로 넣기</button>';$('keep').onclick=()=>accept(k,t,'ask',f)}
   $('ans').focus()};
+ if($('skip'))$('skip').onclick=()=>{S.i++;climb()};
  $('go').onclick=go;$('ans').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go()};
  $('hint').onclick=()=>{if(S.hints<3)S.hints++;const n=S.hints;$('hint').textContent=`힌트 (${n}/3)`;
   $('fb').innerHTML=fbox(n===1?{s:'hint',ko:q.h1,vi:q.h1vi}:n===2?{s:'hint',ko:q.h2}:{s:'hint',ko:'예: '+S.b.ex[k]+' (내 이야기로 바꿔 쓰세요)',vi:'Hãy đổi thành câu chuyện của bạn.'})};
