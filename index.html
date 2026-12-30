@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>한국어 문장 확장 및 표현 연습 도구</title>
+<style>
+:root{--ink:#20302b;--mute:#5f6f69;--line:#d5ddd8;--bg:#f3f6f3;--paper:#fff;--main:#17614d;--soft:#e1efe9;
+--ok:#17614d;--okbg:#e1f1ea;--fix:#9a3412;--fixbg:#fdece2;--ask:#6b4e00;--askbg:#fdf3d3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.65 "Pretendard","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Noto Sans CJK KR",sans-serif;word-break:keep-all;overflow-wrap:break-word}
+main{max-width:760px;margin:0 auto;padding:22px 18px 60px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:25px;margin:0}h2{font-size:21px;margin:0 0 6px}
+#ver{font-size:13px;color:var(--mute);font-weight:400;margin-left:6px}
+.vi{color:var(--mute);font-size:15px}
+body.novi .vi{display:none}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+button{font:inherit;font-weight:600;border:1px solid #9aaba3;background:#fff;color:var(--ink);border-radius:10px;padding:8px 15px;cursor:pointer;min-height:44px}
+button:hover{border-color:var(--main)}button.main{background:var(--main);border-color:var(--main);color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #e0a100;outline-offset:2px}
+input[type=text]{font:inherit;font-size:19px;width:100%;padding:10px 13px;border:2px solid #9aaba3;border-radius:10px;background:#fff;color:var(--ink)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.bases{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.bases button{text-align:left;padding:12px 15px}.bases .vi{display:block;font-weight:400}
+.ladder{list-style:none;margin:0;padding:0 0 0 20px;border-left:5px solid #a8c5b9}
+.ladder li{position:relative;padding:7px 0;font-size:18px}
+.ladder li::before{content:"";position:absolute;left:-23px;top:20px;width:17px;height:5px;background:#a8c5b9}
+.ladder li span.n{display:inline-block;min-width:68px;font-size:14px;color:var(--mute)}
+.ladder li:last-child{font-weight:700}
+mark{background:#cfe8dd;color:inherit;border-radius:4px;padding:1px 4px}
+.tag{font-size:13px;background:var(--askbg);color:var(--ask);border-radius:6px;padding:1px 6px;font-weight:600}
+.fb{border-radius:10px;padding:11px 14px;margin-top:12px}.fb b{display:block}
+.fb.ok{background:var(--okbg);color:var(--ok)}.fb.fix{background:var(--fixbg);color:var(--fix)}.fb.ask,.fb.hint{background:var(--askbg);color:var(--ask)}
+.fb .vi{color:inherit}
+.dots{font-size:14px;color:var(--mute);margin:0 0 4px}
+table{border-collapse:collapse;width:100%;font-size:15px}td,th{border-bottom:1px solid var(--line);padding:7px 6px;text-align:left}
+.big{font-size:21px;font-weight:700;margin:4px 0}
+footer{font-size:13.5px;color:var(--mute)}
+@media(max-width:520px){.bases{grid-template-columns:1fr}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>한국어 문장 확장 및 표현 연습 도구<span id="ver"></span></h1><button id="viBtn" aria-pressed="true">베트남어 도움말 켜짐</button></header>
+<div id="app" aria-live="polite"></div>
+<footer>이 도구의 피드백은 AI가 아니라 <b>미리 정한 규칙</b>이 만듭니다. 규칙으로 판단할 수 없는 답은 틀렸다고 하지 않고 '선생님 확인'으로 표시합니다. 쓴 문장은 이 화면 밖으로 보내지 않습니다.
+<div class="vi">Phản hồi do quy tắc soạn sẵn tạo ra, không phải AI. Câu bạn viết không được gửi đi đâu.</div></footer>
+</main>
+<script>
+const VERSION='v1.0.2';
+/* ───────── 1. 데이터 ───────── */
+// steps: 이 문장에서 올라갈 계단. noun: 꾸밀 명사, obj: 목적어, pres/past: 서술어
+const BASES=[
+ {id:'b1',noun:'친구',obj:'친구를',pres:'만나요',past:'만났어요',vi:'Tôi gặp bạn.',steps:['when','where','what','why'],ex:{when:'토요일에',where:'공원에서',what:'친한',why:'같이 산책하고 싶어서'}},
+ {id:'b2',noun:'영화',obj:'영화를',pres:'봐요',past:'봤어요',vi:'Tôi xem phim.',steps:['when','where','who','what','why'],ex:{when:'주말에',where:'집에서',who:'동생과',what:'재미있는',why:'시험이 끝나서'}},
+ {id:'b3',noun:'음식',obj:'음식을',pres:'만들어요',past:'만들었어요',vi:'Tôi nấu ăn.',steps:['when','where','who','what','why'],ex:{when:'저녁에',where:'기숙사에서',who:'룸메이트와',what:'매운',why:'친구 생일이라서'}},
+ {id:'b4',noun:'한국어',obj:'한국어를',pres:'공부해요',past:'공부했어요',vi:'Tôi học tiếng Hàn.',steps:['when','where','who','why'],ex:{when:'매일',where:'도서관에서',who:'반 친구와',why:'한국 회사에서 일하고 싶어서'}},
+ {id:'b5',noun:'사진',obj:'사진을',pres:'찍어요',past:'찍었어요',vi:'Tôi chụp ảnh.',steps:['when','where','who','what','why'],ex:{when:'봄에',where:'바다에서',who:'가족과',what:'예쁜',why:'날씨가 좋아서'}},
+ {id:'b6',noun:'책',obj:'책을',pres:'읽어요',past:'읽었어요',vi:'Tôi đọc sách.',steps:['when','where','who','what','why'],ex:{when:'아침에',where:'카페에서',who:'선배와',what:'어려운',why:'발표를 준비하려고'}}
+];
+const STEPS={
+ when:{ko:'언제',vi:'Khi nào?',h1:'시간을 나타내는 말을 쓰세요.',h1vi:'Viết từ chỉ thời gian: cuối tuần, thứ Bảy, 7 giờ...',h2:'시간 + 에. 단, 오늘·내일·어제·매일은 에를 쓰지 않아요.'},
+ where:{ko:'어디에서',vi:'Ở đâu?',h1:'행동을 하는 장소를 쓰세요.',h1vi:'Viết nơi diễn ra hành động: nhà, công viên, thư viện...',h2:'장소 + 에서'},
+ who:{ko:'누구와',vi:'Với ai?',h1:'같이 하는 사람을 쓰세요.',h1vi:'Viết người cùng làm: bạn, em, gia đình...',h2:'받침 없음 + 와 / 받침 있음 + 과 (하고는 모두 가능)'},
+ what:{ko:'어떤',vi:'Như thế nào?',h1:'명사 앞에서 꾸미는 말을 쓰세요. 한국어는 꾸미는 말이 명사 앞에 와요.',h1vi:'Viết từ bổ nghĩa. Tiếng Hàn đặt từ bổ nghĩa TRƯỚC danh từ.',h2:'형용사 + -(으)ㄴ / 있다·없다 + -는 / 동사 + -는'},
+ why:{ko:'왜',vi:'Tại sao?',h1:'이유나 목적을 쓰세요.',h1vi:'Viết lý do hoặc mục đích.',h2:'-아서/어서, 명사+(이)라서, -(으)려고'}
+};
+const ORDER=['why','when','where','who','what']; // 완성 문장에서 놓이는 순서
+
+/* ───────── 2. 규칙 ───────── */
+const jong=c=>{const n=c.charCodeAt(0)-0xAC00;return n>=0&&n<11172?n%28:-1}; // 받침 번호(0=없음,4=ㄴ,8=ㄹ)
+const clean=s=>s.normalize('NFC').replace(/[.,!?~。]/g,' ').replace(/\s+/g,' ').trim();
+const ok=(ko,vi)=>({s:'ok',ko,vi}),fix=(code,ko,vi)=>({s:'fix',code,ko,vi}),ask=(ko,vi)=>({s:'ask',ko,vi});
+const NO_E=['오늘','내일','어제','모레','그저께','매일','지금','항상','자주','가끔','아까','방금','날마다'];
+const TIME=/(요일|주말|아침|점심|저녁|밤|새벽|오전|오후|시|분|월|일|주|년|방학|휴가|봄|여름|가을|겨울|생일|전|후)$/;
+const PAST=/(^|\s)(어제|그저께|아까|방금|작년|지난)|지난|(일|주|주일|달|개월|년|시간|분) 전에/;
+const ADJ={'재미있은':'재미있는','맛있은':'맛있는','재미없은':'재미없는','맛없은':'맛없는','멋있은':'멋있는','예쁘는':'예쁜','크는':'큰','작는':'작은','좋는':'좋은','많는':'많은','비싸는':'비싼','싸는':'싼','슬프는':'슬픈','높는':'높은','짧는':'짧은','길는':'긴','어렵는':'어려운','어렵은':'어려운','쉽는':'쉬운','쉽은':'쉬운','맵는':'매운','맵은':'매운','무섭는':'무서운','무섭은':'무서운','귀엽는':'귀여운','귀엽은':'귀여운','아름답은':'아름다운','아름답는':'아름다운','새롭는':'새로운','새롭은':'새로운','유명하는':'유명한','친하는':'친한','친절하는':'친절한','조용하는':'조용한','따뜻하는':'따뜻한'};
+const BARE=['한국','베트남','미국','중국','일본','공포','코미디','액션','고향','가족','대학교','고등학교','중학교','같은 반','역사','만화','요리','풍경'];
+
+const RULES={
+ when(t){
+  const last=t.split(' ').pop();
+  if(/^에\s/.test(t))return fix('어순','조사 에는 시간 뒤에 붙여요. 예: 주말에','Trợ từ 에 đứng SAU danh từ, không đứng trước như "vào" trong tiếng Việt.');
+  if(/에서$/.test(t))return fix('조사','시간에는 에서가 아니라 에를 써요. (장소는 다음 계단에서!)','Thời gian dùng 에, không dùng 에서.');
+  const w=NO_E.find(x=>last===x+'에');
+  if(w)return fix('조사',`'${w}'에는 에를 붙이지 않아요. → ${w}`,`Sau "${w}" không dùng 에.`);
+  if(NO_E.includes(last)||/^(매주|매달|매년|요즘|이따가)$/.test(last)||/(마다|부터|까지|동안|때)$/.test(last))return ok('시간을 잘 넣었어요.','Bạn đã thêm thời gian đúng.');
+  if(/에$/.test(last)){
+   if(TIME.test(last.slice(0,-1))||/(때|동안|날|달|해|크리스마스|설날|추석)에$/.test(last))return ok('시간 + 에, 맞아요.','Đúng: thời gian + 에.');
+   return ask('시간을 나타내는 말인지 확인할 수 없어요.','Công cụ không chắc đây là từ chỉ thời gian.');}
+  if(TIME.test(last))return fix('조사',`시간 뒤에 에를 붙여 보세요. → ${t}에`,'Thêm 에 sau từ chỉ thời gian.');
+  return ask('규칙으로 확인할 수 없는 답이에요.','Quy tắc không kiểm tra được câu trả lời này.');
+ },
+ where(t){
+  if(/^(에서|에)\s/.test(t))return fix('어순','에서는 장소 뒤에 붙여요. 예: 집에서','Trợ từ 에서 đứng SAU nơi chốn, khác với "ở" trong tiếng Việt.');
+  if(/(에서|여기서|거기서|저기서|어디서)$/.test(t))return ok('장소 + 에서, 맞아요.','Đúng: nơi chốn + 에서.');
+  if(/에$/.test(t))return fix('조사',`행동을 하는 장소에는 에서를 써요. → ${t}서`,'"Ở" có thể là 에 hoặc 에서. Nơi diễn ra hành động dùng 에서.');
+  if(/(으로|로)$/.test(t))return fix('조사','(으)로는 방향이에요. 행동을 하는 장소에는 에서를 써요.','(으)로 chỉ hướng. Nơi diễn ra hành động dùng 에서.');
+  return fix('조사',`장소 뒤에 에서를 붙여 보세요. → ${t}에서`,'Thêm 에서 sau nơi chốn.');
+ },
+ who(t){
+  if(/^(와|과|하고|랑|이랑)\s/.test(t))return fix('어순','와/과는 사람 뒤에 붙여요. 예: 친구와','와/과 đứng SAU danh từ, khác với "với bạn" trong tiếng Việt.');
+  if(/^혼자서?$/.test(t))return ok('혼자도 좋은 답이에요. 혼자에는 와/과를 쓰지 않아요.','"혼자" không cần 와/과.');
+  const u=t.replace(/\s*(같이|함께)$/,'');
+  if(/하고$/.test(u)&&u.length>2)return ok('사람 + 하고, 맞아요.','Đúng: người + 하고.');
+  if(/이랑$/.test(u)&&u.length>2)return ok('사람 + (이)랑, 맞아요. 말할 때 많이 써요.','Đúng. (이)랑 dùng nhiều khi nói.');
+  const c=u.slice(-1),stem=u.slice(0,-1),j=stem?jong(stem.slice(-1)):-1;
+  if(j>=0&&'와과랑'.includes(c)){
+   if(c==='와'&&j>0)return fix('조사',`받침이 있으면 과를 써요. → ${stem}과`,'Có patchim thì dùng 과.');
+   if(c==='과'&&j===0)return fix('조사',`받침이 없으면 와를 써요. → ${stem}와`,'Không có patchim thì dùng 와.');
+   if(c==='랑'&&j>0)return fix('조사',`받침이 있으면 이랑을 써요. → ${stem}이랑`,'Có patchim thì dùng 이랑.');
+   return ok(`사람 + ${c}, 맞아요.`,`Đúng: người + ${c}.`);}
+  const p=jong(u.slice(-1))>0?'과':'와';
+  return fix('조사',`같이 하는 사람 뒤에 와/과를 붙여 보세요. → ${u.replace(/[을를]$/,'')}${/[을를]$/.test(u)?'와/과':p}`,'Thêm 와/과 sau người cùng làm.');
+ },
+ what(t,b){
+  if(t.startsWith(b.noun+' ')&&!/^\S+ (같은|같이)/.test(t))return fix('어순',`꾸미는 말은 '${b.noun}' 앞에 와요. '${b.noun}'은/는 빼고 꾸미는 말만 쓰세요.`,`Tiếng Việt: "${b.noun}" + tính từ. Tiếng Hàn: từ bổ nghĩa đứng TRƯỚC "${b.noun}".`);
+  if(new RegExp(`\\s${b.noun}[을를]?$`).test(t))return fix('형식',`'${b.obj}'은 문장에 이미 있어요. 꾸미는 말만 쓰세요.`,'Danh từ đã có trong câu. Chỉ viết từ bổ nghĩa.');
+  const last=t.split(' ').pop();
+  if(ADJ[last])return fix('활용',`모양을 고쳐 보세요. ${last} → ${ADJ[last]}`,'Sửa dạng định ngữ của tính từ.');
+  if(/요$/.test(last))return fix('활용','-아요/어요는 문장 끝에 써요. 명사 앞에서는 -(으)ㄴ/는으로 바꿔요.','-아요/어요 chỉ dùng cuối câu. Trước danh từ dùng -(으)ㄴ/는.');
+  if(/다$/.test(last))return fix('활용','사전에 있는 모양이에요. 명사 앞에서는 -(으)ㄴ/는으로 바꿔요. 예: 예쁘다 → 예쁜','Đây là dạng nguyên thể. Trước danh từ dùng -(으)ㄴ/는.');
+  if(BARE.includes(t)||last==='새'||/의$/.test(last))return ok(`'${b.noun}'을/를 잘 꾸몄어요.`,'Bổ nghĩa đúng.');
+  if([4,8].includes(jong(last.slice(-1))))return ok(`꾸미는 말이 '${b.noun}' 앞에 잘 왔어요.`,'Từ bổ nghĩa đứng đúng trước danh từ.');
+  return ask('꾸미는 말의 모양을 규칙으로 확인할 수 없어요. -(으)ㄴ/는을 썼는지 보세요.','Không chắc về dạng bổ nghĩa. Hãy xem lại -(으)ㄴ/는.');
+ },
+ why(t){
+  if(/^왜냐하면/.test(t))return fix('형식',"'왜냐하면' 없이 이유만 -아서/어서로 써 보세요.",'Bỏ "왜냐하면", chỉ viết lý do với -아서/어서.');
+  if(/에서$/.test(t))return fix('형식','장소가 아니라 이유를 쓰세요. 예: 날씨가 좋아서','Đây là nơi chốn. Hãy viết lý do.');
+  const w=t.split(' ').pop();
+  if(/[어아]서$/.test(w)&&w.length>2&&jong(w.slice(-3,-2))===20&&!/(있|겠)어서$/.test(w))return fix('시제','-아서/어서 앞에는 과거(-았/었-)를 쓰지 않아요. 예: 좋았어서 → 좋아서','Trước -아서/어서 không dùng quá khứ -았/었-.');
+  if(/때문에$/.test(t)&&!/기 때문에$/.test(t)&&/(하|되|가|오|보|있|없|좋|싶|많) 때문에$/.test(t))return fix('활용','동사·형용사 뒤에는 -기 때문에를 써요. 예: 좋기 때문에','Sau động từ/tính từ dùng -기 때문에.');
+  if(/으?러$/.test(w)&&!/려고$/.test(w))return fix('어미','-(으)러는 가다/오다와 써요. 여기에서는 -(으)려고를 써 보세요.','-(으)러 chỉ đi với 가다/오다. Ở đây dùng -(으)려고.');
+  if(/(서|니까|때문에|려고)$/.test(w))return ok('이유가 잘 이어졌어요.','Lý do được nối đúng.');
+  if(/(다|요)$/.test(w))return fix('어미','문장이 끝나 버렸어요. -아서/어서로 바꿔 이어 보세요.','Câu đã kết thúc. Hãy đổi sang -아서/어서 để nối.');
+  return ask('이유를 나타내는 말인지 확인할 수 없어요.','Công cụ không chắc đây là lý do.');
+ }
+};
+function check(step,raw,b){const t=clean(raw);
+ if(!t)return fix('빈칸','한 단어라도 써 보세요.','Hãy viết ít nhất một từ.');
+ if(!/[가-힣]/.test(t))return fix('형식','한국어로 써 보세요.','Hãy viết bằng tiếng Hàn.');
+ return RULES[step](t,b);}
+function build(b,parts,hi){
+ const past=PAST.test(parts.when||''),a=[];
+ ORDER.forEach(k=>{if(parts[k])a.push(k===hi?`<mark>${esc(parts[k])}</mark>`:hi===undefined?parts[k]:esc(parts[k]))});
+ return [...a,b.obj,past?b.past:b.pres].join(' ')+'.';}
+// 다시 쓰기 비교: 글자 같음 / 어절은 같고 순서만 다름 / 빠진 어절
+function compare(target,mine){
+ const A=clean(target).split(' '),B=clean(mine).split(' '),j=x=>x.join('');
+ if(j(A)===j(B))return{r:'same',miss:[],extra:[]};
+ const rest=[...B],miss=[];A.forEach(w=>{const i=rest.indexOf(w);i<0?miss.push(w):rest.splice(i,1)});
+ if(!miss.length&&!rest.length)return{r:B[B.length-1]===A[A.length-1]?'order':'verb',miss,extra:[]};
+ return{r:'diff',miss,extra:rest};}
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+/* ───────── 3. 화면 ───────── */
+const app=document.getElementById('app');document.getElementById('ver').textContent=VERSION;
+let S;const $=id=>document.getElementById(id);
+const vi=t=>`<span class="vi" lang="vi">${t}</span>`;
+$('viBtn').onclick=()=>{const off=document.body.classList.toggle('novi');$('viBtn').textContent='베트남어 도움말 '+(off?'꺼짐':'켜짐');$('viBtn').setAttribute('aria-pressed',!off)};
+function speak(t){if(!('speechSynthesis'in window))return;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t);u.lang='ko-KR';u.rate=.85;speechSynthesis.speak(u)}
+const fbox=f=>`<div class="fb ${f.s}"><b>${{ok:'좋아요',fix:'고쳐 보세요',ask:'선생님 확인',hint:'힌트'}[f.s]}</b>${esc(f.ko)}<br>${f.vi?vi(esc(f.vi)):''}</div>`;
+function start(){S=null;
+ app.innerHTML=`<section class="card"><h2>짧은 문장을 하나 고르세요</h2><div>한 계단씩 올라가면서 문장을 길게 만들어요.</div>${vi('Chọn một câu ngắn. Mỗi bậc thang, câu của bạn sẽ dài hơn.')}
+ <div class="bases">${BASES.map((b,i)=>`<button data-i="${i}">${b.obj} ${b.pres}.${vi(b.vi)}</button>`).join('')}</div></section>`;
+ app.querySelectorAll('[data-i]').forEach(x=>x.onclick=()=>begin(BASES[x.dataset.i]));}
+function begin(b){S={b,i:0,parts:{},log:[],tries:0,hints:0,first:null,codes:[]};climb();}
+function ladder(){const p={};let h=`<li><span class="n">처음</span>${build(S.b,{})}</li>`;
+ S.log.forEach(l=>{p[l.step]=l.text;h+=`<li><span class="n">${STEPS[l.step].ko}</span>${build(S.b,p,l.step)}${l.state==='ask'?' <span class="tag">선생님 확인</span>':''}</li>`});
+ return `<ol class="ladder">${h}</ol>`;}
+function climb(){
+ if(S.i>=S.b.steps.length)return recall();
+ const k=S.b.steps[S.i],q=STEPS[k];S.tries=0;S.hints=0;S.first=null;S.codes=[];
+ app.innerHTML=`<section class="card">${ladder()}</section><section class="card"><p class="dots">${S.i+1} / ${S.b.steps.length} 계단</p>
+ <h2><label for="ans">${k==='what'?`어떤 ${S.b.noun}${jong(S.b.noun.slice(-1))>0?'이에요':'예요'}?`:`${q.ko} ${PAST.test(S.parts.when||'')?S.b.past:S.b.pres}?`}</label></h2>${vi(q.vi)}
+ <input type="text" id="ans" autocomplete="off" placeholder="넣을 말만 쓰세요"><div id="fb"></div>
+ <div class="row"><button class="main" id="go">확인하기</button><button id="hint">힌트 (0/3)</button><span id="more"></span></div></section>`;
+ const go=()=>{const t=clean($('ans').value),f=check(k,t,S.b);S.tries++;if(S.first===null)S.first=t;if(f.code)S.codes.push(f.code);
+  $('more').innerHTML='';
+  if(f.s==='ok'){accept(k,t,'ok',f);return}
+  $('fb').innerHTML=fbox(f);
+  if(f.s==='ask'){$('more').innerHTML='<button id="keep">이대로 넣기</button>';$('keep').onclick=()=>accept(k,t,'ask',f)}
+  $('ans').focus()};
+ $('go').onclick=go;$('ans').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)go()};
+ $('hint').onclick=()=>{if(S.hints<3)S.hints++;const n=S.hints;$('hint').textContent=`힌트 (${n}/3)`;
+  $('fb').innerHTML=fbox(n===1?{s:'hint',ko:q.h1,vi:q.h1vi}:n===2?{s:'hint',ko:q.h2}:{s:'hint',ko:'예: '+S.b.ex[k]+' (내 이야기로 바꿔 쓰세요)',vi:'Hãy đổi thành câu chuyện của bạn.'})};
+ $('ans').focus();}
+function accept(k,t,state,f){
+ S.parts[k]=t;S.log.push({step:k,text:t,first:S.first,tries:S.tries,hints:S.hints,state,codes:[...S.codes]});S.i++;
+ const past=k==='when'&&PAST.test(t);
+ app.innerHTML=`<section class="card">${ladder()}${fbox(f)}${past?fbox({s:'hint',ko:`지난 시간이니까 '${S.b.pres}'가 '${S.b.past}'로 바뀌었어요.`,vi:'Vì là thời gian đã qua nên động từ đổi sang quá khứ.'}):''}
+ <div class="row"><button class="main" id="next">${S.i<S.b.steps.length?'다음 계단':'사다리 치우기'}</button><button id="say">듣기</button></div></section>`;
+ $('say').onclick=()=>speak(build(S.b,S.parts));$('next').onclick=climb;$('next').focus();}
+function recall(){const target=build(S.b,S.parts);S.peek=S.peek||0;S.rt=S.rt||0;
+ app.innerHTML=`<section class="card"><h2>사다리를 치웠어요</h2><div>처음 문장은 <b>${build(S.b,{})}</b> 이제 긴 문장을 혼자 써 보세요.</div>${vi('Thang đã được cất đi. Hãy tự viết lại cả câu dài.')}
+ <p class="dots">${S.log.map(l=>STEPS[l.step].ko).join(' · ')}</p>
+ <input type="text" id="ans" aria-label="완성 문장" autocomplete="off"><div id="fb"></div><div class="row"><button class="main" id="go">비교하기</button><button id="peek">문장 다시 보기</button><button id="end">결과 보기</button></div></section>`;
+ $('go').onclick=()=>{const v=$('ans').value;if(!clean(v)){$('fb').innerHTML=fbox({s:'fix',ko:'문장을 써 보세요.',vi:'Hãy viết câu.'});return}
+  S.rt++;const c=compare(target,v);S.final=v;S.res=c.r;
+  $('fb').innerHTML=fbox(c.r==='same'?{s:'ok',ko:'긴 문장을 혼자 완성했어요!',vi:'Bạn đã tự viết được cả câu dài!'}:c.r==='order'?{s:'ok',ko:'어절이 모두 있어요. 순서가 조금 달라요. 처음 만든 문장과 비교해 보세요.',vi:'Đủ các từ, chỉ khác thứ tự. Hãy so với câu ban đầu.'}:c.r==='verb'?{s:'fix',ko:'한국어 문장은 서술어로 끝나요. 동사를 맨 뒤에 놓으세요.',vi:'Câu tiếng Hàn kết thúc bằng động từ.'}:{s:'fix',ko:(c.miss.length?`빠지거나 다른 말이 ${c.miss.length}개 있어요: ${c.miss.map(w=>w[0]+'○'.repeat(w.length-1)).join(', ')}`:`더 들어간 말이 있어요: ${c.extra.join(', ')}`),vi:'Có từ bị thiếu, thừa hoặc khác.'});};
+ $('ans').onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing)$('go').click()};
+ $('peek').onclick=()=>{S.peek++;$('fb').innerHTML=fbox({s:'hint',ko:target});setTimeout(()=>{const f=$('fb');if(f&&f.textContent.includes(target))f.innerHTML=''},5000)};
+ $('end').onclick=result;$('ans').focus();}
+const cnt=s=>clean(s).split(' ').length;
+const RES={same:'혼자 완성',order:'어순만 다름',verb:'서술어 위치 다름',diff:'일부 다름'};
+function result(){const b0=build(S.b,{}),b1=build(S.b,S.parts);
+ app.innerHTML=`<section class="card"><h2>내 문장이 이만큼 길어졌어요</h2><div>처음 (${cnt(b0)}어절)</div><p class="big">${b0}</p><div>지금 (${cnt(b1)}어절)</div><p class="big">${esc(b1)}</p>
+ <div>사다리 없이 쓰기: <b>${RES[S.res]||'안 함'}</b> · 다시 보기 ${S.peek}번</div></section>
+ <section class="card"><table><tr><th>계단</th><th>처음 쓴 말</th><th>넣은 말</th><th>시도</th><th>힌트</th><th>고친 점</th></tr>${S.log.map(l=>`<tr><td>${STEPS[l.step].ko}</td><td>${esc(l.first)||'(빈칸)'}</td><td>${esc(l.text)}</td><td>${l.tries}</td><td>${l.hints}</td><td>${l.state==='ask'?'선생님 확인':l.codes.join(', ')||'-'}</td></tr>`).join('')}</table>
+ <div class="row"><button class="main" id="csv">CSV 내려받기</button><button id="say">듣기</button><button id="again">다른 문장 하기</button></div></section>`;
+ $('say').onclick=()=>speak(b1);$('again').onclick=start;$('csv').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+makeCSV()],{type:'text/csv'}));a.download='sentence_ladder_result.csv';a.click()};}
+function makeCSV(){const q=s=>{s=String(s);if(/^[=+\-@]/.test(s))s="'"+s;return'"'+s.replace(/"/g,'""')+'"'},b1=build(S.b,S.parts),time=new Date().toLocaleString('ko-KR');
+ return[['처음 문장','계단','처음 쓴 말','넣은 말','시도','힌트','판정','고친 점','완성 문장','다시 쓰기 결과','시각','버전'],...S.log.map(l=>[build(S.b,{}),STEPS[l.step].ko,l.first,l.text,l.tries,l.hints,l.state==='ok'?'확인됨':'선생님 확인',l.codes.join('/'),b1,RES[S.res]||'안 함',time,VERSION])].map(r=>r.map(q).join(',')).join('\r\n');}
+start();
+</script>
+</body>
+</html>
